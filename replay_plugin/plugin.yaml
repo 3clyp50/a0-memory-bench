@@ -1,0 +1,4 @@
+name: bench_replay
+title: Benchmark replay
+description: Temporary. Replays a stretch of a chat through the utility model with a given prompt, storing nothing.
+version: 0.0.1

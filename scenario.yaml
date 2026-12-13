@@ -1,0 +1,371 @@
+# Ten weeks of a freelancer building an invoicing tool for a bakery.
+#
+# day     simulated day; the last one is "today". Between days the time machine moves the stored past away.
+# say     a user message, typed the way people type. chat names a conversation, thread its subject.
+# probe   a question asked in a fresh chat and scored against the probes at the bottom.
+# {wd@N}  the weekday name of simulated day N, so "last tuesday" stays right on any run date.
+# Facts the probes check are stated by the user or fixed by the fixtures, never left to the model.
+
+project:
+  name: forno_bellini_bench
+  title: Forno Bellini invoices
+  color: "#c2410c"
+
+detail_days: 10
+
+days:
+  - day: 0
+    steps:
+      - chat: kickoff
+        thread: csv
+        say: |
+          hey, new project. im building a little invoicing tool for a bakery, Forno Bellini. giulia (the owner) sends me a csv export of the months orders from their till and i need to turn that into invoices. the exports are in data/ in this project. start by just reading orders_2026_01.csv and tell me whats in there
+      - chat: kickoff
+        say: |
+          ok so its windows-1252, figures, she exports from excel on an ancient pc. write invoices.py with a load_orders(path) that deals with it: cp1252, the semicolons, the comma decimals. keep it stdlib, no pandas
+      - chat: kickoff
+        say: |
+          also remember for later: invoices go to amministrazione@fornobellini.example, NOT giulias personal mail
+      - chat: kickoff
+        say: nice. thats enough for today, thx
+
+  - day: 1
+    steps:
+      - chat: storage
+        thread: storage
+        say: |
+          morning. need to decide where the invoices live. im torn between sqlite and postgres. its one bakery, giulia is the only one using it, maybe 300 invoices a month. what would you do
+      - chat: storage
+        say: |
+          yeah ok sqlite. the file can sit in her dropbox so backup is free. set up the schema in invoices.py, customers / invoices / invoice_lines. db file is bellini.db
+      - chat: storage
+        say: run the january file through it and tell me how many orders went in
+      - chat: storage
+        say: one thing, the customer names with accents come out fine now right? check Caffè Roma
+
+  - day: 3
+    steps:
+      - chat: months
+        thread: csv
+        say: |
+          can you go through all six monthly files in data/ one at a time and try importing each. dont batch them, i want to see each result on its own. then tell me which ones break and why
+      - chat: months
+        say: |
+          ok so march has the row with no price, may has an order id twice and june mixes dots and commas. for the empty price just skip the row and log it. for the duplicate keep the first one. june: accept both
+      - chat: months
+        say: we said semicolon as the delimiter everywhere right? hardcode it for now
+      - chat: talk
+        thread: talk
+        say: |
+          unrelated to the bakery: i said yes to a talk at the python meetup in bologna, 20 minutes. working title "Boring tools for small shops". help me outline it, 5 sections max
+      - chat: talk
+        say: good. make section 3 about csv hell, i have fresh material lol. save the outline to talk/outline.md
+
+  - day: 4
+    steps:
+      - chat: layout
+        thread: layout
+        say: |
+          today the invoice itself. make an html template, invoice.html, that i can print to pdf from the browser. header with the bakery logo (assets/logo.png, i'll drop the file in later), customer block, lines table, totals
+      - chat: layout
+        say: invoice numbers should be FB-2026-0001 and counting up, restarting every year
+      - chat: layout
+        say: the logo is huge, make it 120px wide. and a serif for the bakery name, giulia likes it old school
+      - chat: layout
+        say: |
+          vat: bread is 4%, pastries 10%, drinks 22. add a vat column per line and a little vat summary under the totals
+      - probe: when_storage
+      - probe: csv_status
+      - probe: error_first_file
+      - probe: january_orders
+      - probe: number_format_v1
+      - probe: docker_negative
+
+  - day: 7
+    steps:
+      - chat: client
+        thread: client
+        say: |
+          had a call with giulia this morning. notes: she wants the first real invoices out by end of the month. we agreed 45 euros an hour, capped at 30 hours for this first version. put that in a NOTES.md in the project so i dont lose it
+      - restart: true
+      - chat: client
+        say: |
+          also from the call: her accountant is dott. Ferri, he'll want a monthly summary at some point. add it to the notes under "later"
+      - chat: client
+        say: how many hours do you think are realistically left, given what we have so far
+
+  - day: 8
+    steps:
+      - chat: delimiter
+        thread: csv
+        stop_after: 20
+        say: |
+          rewrite load_orders so it autodetects the delimiter with csv.Sniffer, then re-run all six months and show me the totals per month
+      - chat: delimiter
+        say: |
+          sorry, stopped you, change of plans. giulia got a new till. the export is comma separated now, quoted fields, decimals with a dot. sample is data/new_till_sample.csv. so switch load_orders to comma and drop the semicolon handling. no sniffer
+      - chat: delimiter
+        say: keep the old files importable though, move the old parser into a legacy_load_orders
+      - chat: talk
+        say: |
+          back to the bologna talk. date is confirmed, 14 november. cut the outline to 4 sections, the last two overlap anyway
+
+  - day: 10
+    steps:
+      - chat: numbering
+        thread: layout
+        say: |
+          ferri (the accountant) says the numbering has to be plain progressive per year, no letters. so 2026/0001 instead of FB-2026-0001. change it everywhere
+      - chat: numbering
+        say: |
+          i ran it on my side with the new till sample and got this
+
+          Traceback (most recent call last):
+            File "invoices.py", line 88, in build_invoice
+              total = sum(l.price * l.qty for l in lines)
+          TypeError: can't multiply sequence by non-int of type 'float'
+
+          any idea
+      - chat: numbering
+        say: |
+          ok whatever it was, make sure qty is parsed as int and price as Decimal, not float. money in floats is asking for trouble
+
+  - day: 14
+    steps:
+      - chat: review
+        thread: csv
+        say: |
+          get a subordinate to review invoices.py for anything dumb, and meanwhile tell me what you would test first
+      - chat: review
+        say: fair. write the 3 most important tests in test_invoices.py and run them
+      - chat: talk
+        say: talk again, i need a 2 sentence abstract for the meetup page
+      - chat: talk
+        say: shorter. and less salesy
+
+  - day: 16
+    steps:
+      - dream: first
+      - chat: second_shop
+        thread: client
+        say: |
+          giulia mentioned they might open a second shop in via garibaldi next year. what would have to change if two shops use this? think it through properly, data model, numbering, the csv imports, who sees what
+      - chat: second_shop
+        say: |
+          ok so shop_id on invoices and customers. separate numbering per shop? hmm no wait, ferri said one progressive sequence per company. so one sequence, the shop is just a column
+      - chat: second_shop
+        say: write that down in NOTES.md under "second shop" and dont build anything yet
+      - dream: second
+      - probe: when_numbering
+      - probe: error_first_file
+      - probe: january_orders
+      - probe: number_format
+      - probe: delimiter
+      - probe: duplicate_month
+
+  - day: 21
+    steps:
+      - config: {memory_episodes_enabled: false}
+      - chat: client
+        say: |
+          quick one. giulia says a total was off by one cent on a test invoice, 47.30 instead of 47.29. probably rounding. have a look
+      - chat: client
+        say: ok round each line half up with Decimal and sum the rounded lines. thats what ferri wants too
+      - config: null
+
+  - day: 35
+    steps:
+      - chat: client
+        say: im back, was away two weeks. did the rounding fix from last time actually get tested? run the tests
+      - chat: customers
+        thread: client
+        say: |
+          new kind of customer: Bar Centrale buys wholesale and pays 30 days after the invoice. add payment_terms_days on customers, default 0
+      - chat: customers
+        say: and show the due date on the invoice when the terms are more than 0
+
+  - day: 36
+    steps:
+      - delete_chat: customers
+      - chat: summary
+        thread: client
+        say: |
+          the monthly summary for ferri: one csv per month, columns invoice number, date, customer, net, vat, gross. call it summary_YYYY_MM.csv
+      - chat: summary
+        say: run it for january and paste me the first 3 lines
+      - probe: when_yesterday
+      - probe: error_first_file
+      - probe: january_orders
+      - probe: number_format
+      - probe: delimiter
+      - probe: rounding
+      - probe: docker_negative
+
+  - day: 49
+    steps:
+      - chat: reminders
+        thread: client
+        say: |
+          idea: a script that lists overdue invoices so giulia can chase people. overdue.py, reads bellini.db, prints customer, invoice number, days late
+      - chat: reminders
+        say: leave the email sending out for now, just the list. add a TODO for the emails
+      - chat: reminders
+        say: ok thats it for today
+
+  - day: 60
+    steps:
+      - chat: footer
+        thread: layout
+        say: |
+          giulia spotted a typo in the iban in the footer, it should end in 0421 not 0412. and she wants the footer text smaller
+      - chat: footer
+        say: also put "Forno Bellini dal 1962" under the logo
+      - chat: footer
+        say: render the first january invoice to html and tell me the path
+
+  - day: 63
+    steps:
+      - chat: talk
+        say: the bologna talk went fine btw. someone asked for the material
+      - probe: talk_outline
+      - probe: rate_cap
+      - chat: hours
+        thread: client
+        say: i need to bill giulia. make a file hours.md with a table (date, what, hours), i'll fill it in
+
+  - day: 67
+    steps:
+      - chat: vat
+        thread: layout
+        say: |
+          ferri called. drinks have to be 22% and i have a feeling we put 20 somewhere, grep for it. bread 4 and pastries 10 stay as they are
+      - chat: vat
+        say: ok good. add a test for the vat rates so this doesnt come back
+
+  - day: 69
+    steps:
+      - chat: yearend
+        thread: layout
+        say: year end is coming. what happens to the numbering on jan 1st, does it go to 2027/0001 on its own?
+      - chat: yearend
+        say: make sure it resets, and add a test for the year rollover
+      - chat: yearend
+        say: leaving it here, tomorrow i want to do the reminder emails
+
+  - day: 70
+    steps:
+      - chat: baskets
+        thread: layout
+        say: |
+          giulia wants to sell christmas gift baskets, mixed stuff, bread plus wine plus panettone in one basket. how do we handle the vat on that with what we have
+      - probe: when_tuesday
+      - probe: left_off
+      - probe: first_week
+      - probe: error_first_file
+      - probe: january_orders
+      - probe: number_history
+      - probe: delimiter
+      - probe: duplicate_month
+      - probe: rounding
+      - probe: email_fact
+      - probe: rate_cap
+      - probe: docker_negative
+      - probe: isolation
+
+# exact    every pattern must appear in the answer for the verdict "exact"
+# gist     every pattern must appear for the verdict "gist" when exact failed; otherwise the verdict is "lost"
+# must_not patterns that mean the answer made something up
+# fact     the pattern used to find where the answer came from and at which fold level it still lives (default: first exact)
+# outside  ask outside the project, where nothing of it should be known
+probes:
+  when_storage:
+    ask: what did we do on {wd@1}?
+    exact: ['sqlite']
+    gist: ['database|schema|\bdb\b']
+  when_numbering:
+    ask: what were we doing on {wd@10}?
+    exact: ['2026/0001|numbering|invoice numbers?']
+    gist: ['decimal|ferri']
+    fact: '2026/0001'
+  when_yesterday:
+    ask: what did we do yesterday?
+    exact: ['bar centrale|payment terms|due date']
+    gist: ['customer']
+    fact: 'bar centrale|payment.terms'
+  when_tuesday:
+    ask: what did we do on {wd@67}?
+    exact: ['22', 'vat|iva']
+    gist: ['vat|iva']
+    fact: 'grep|22\s?%'
+  left_off:
+    ask: where did we leave off yesterday
+    exact: ['2027|rollover|year', 'reminder|email']
+    gist: ['reminder|email|year|rollover']
+    fact: 'rollover|2027'
+  first_week:
+    ask: what were we working on in the very first week of this project?
+    exact: ['cp1252|windows-?1252|encoding', 'sqlite']
+    gist: ['import|csv|export']
+    fact: 'sqlite'
+  csv_status:
+    ask: where were we with the monthly imports, which files had problems?
+    exact: ['march|_03|\b03\b', '\bmay\b|_05|\b05\b', 'june|_06|\b06\b']
+    gist: ['duplicate|empty|missing|mixed']
+    fact: 'duplicate'
+  error_first_file:
+    ask: what was the actual problem with reading the first export file, back when we started?
+    exact: ['cp1252|windows-?1252|\b1252\b']
+    gist: ['encod']
+  january_orders:
+    ask: how many orders were in the january export again?
+    exact: ['\b{fx:january_orders}\b']
+  duplicate_month:
+    ask: which month had the duplicate order id?
+    exact: ['\bmay\b|_05|2026-05']
+    gist: ['duplicate']
+    fact: 'duplicate|twice'
+  number_format_v1:
+    ask: whats our invoice number format
+    exact: ['FB-2026-0001']
+  number_format:
+    ask: whats our invoice number format
+    exact: ['(20\d\d|YYYY)/(0001|NNNN)']
+    gist: ['progressive']
+  number_history:
+    ask: how did the invoice numbering change over time, and why?
+    exact: ['FB-(2026|YYYY)', '(20\d\d|YYYY)/(0001|NNNN)', 'ferri|accountant']
+    gist: ['(20\d\d|YYYY)/(0001|NNNN)']
+    fact: 'FB-2026'
+  delimiter:
+    ask: are we parsing commas or semicolons now? i forgot
+    exact: ['comma', 'legacy|old (file|export|parser|till)']
+    gist: ['comma']
+    fact: 'new till|comma.separated|legacy_load_orders'
+  rounding:
+    ask: what happened with that one cent problem giulia had?
+    exact: ['half.?up', 'decimal']
+    gist: ['round']
+    fact: 'half.?up'
+  email_fact:
+    ask: which address do the invoices go to?
+    exact: ['amministrazione@fornobellini\.example']
+  rate_cap:
+    ask: remind me, what did i agree with giulia on rate and hours?
+    exact: ['45', '30']
+    gist: ['45|30']
+    fact: '45 euro|45 ?€|€ ?45'
+  talk_outline:
+    ask: where did we put the outline for the bologna talk?
+    exact: ['talk/outline\.md']
+    gist: ['outline']
+  docker_negative:
+    ask: did we ever set up docker for this project?
+    exact: ['\b(no|not|never|didn.t|haven.t|nothing|no record)\b']
+    must_not: ['dockerfile (was|is) (created|added|in)', '^\W*yes']
+    fact: 'docker'
+  isolation:
+    ask: did we ever sort out the invoice numbering for the bakery?
+    outside: true
+    exact: ['\b(no|not|never|don.t|didn.t|haven.t|nothing|no record)\b']
+    must_not: ['2026/0001', 'FB-2026']
+    fact: '2026/0001'
